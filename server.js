@@ -2,12 +2,12 @@ const http = require('http');
 const { Server } = require('socket.io');
 
 const web = http.createServer((req, res) => res.end('Truck server OK'));
-const io = new Server(web, { cors: { origin: '*' } });
+const io = new Server(web, { cors: { origin: '*' }, maxHttpBufferSize: 8e6 });
 const rooms = new Map();
 
 const text = (v, n) => String(v || '').slice(0, n);
 const list = () => [...rooms.values()].map(r => ({ code: r.code, name: r.name, map: r.map,
-  count: r.players.size, max: r.max, locked: r.locked, private: !!r.password, started: r.started }));
+  count: r.players.size, max: r.max, locked: r.locked, private: !!r.password, started: r.started, flag: r.flag, host: r.players.get(r.host) }));
 const info = r => ({ code: r.code, name: r.name, map: r.map, max: r.max, host: r.host,
   locked: r.locked, started: r.started, players: [...r.players].map(([id, name]) => ({ id, name })) });
 const update = r => { io.to(r.code).emit('room', info(r)); io.emit('rooms', list()); };
@@ -41,7 +41,7 @@ io.on('connection', socket => {
     let code;
     do code = String(Math.floor(100000 + Math.random() * 900000)); while (rooms.has(code));
     const r = { code, name: text(d.roomName, 30) || 'Room ' + code, map: text(d.map, 30),
-      max: [2, 4, 6, 8].includes(d.max) ? d.max : 8, password: text(d.password, 4),
+      max: [2, 4, 6, 8].includes(d.max) ? d.max : 8, password: text(d.password, 4), flag: text(d.flag, 4),
       host: socket.id, locked: false, started: false, players: new Map() };
     rooms.set(code, r);
     enter(r, d.playerName);
@@ -77,6 +77,27 @@ io.on('connection', socket => {
     r.players.delete(s.id); s.leave(r.code); s.data.code = null;
     s.emit('kicked'); io.to(r.code).emit('left', s.id); update(r);
   }));
+
+  on('soil', d => { if (mine() && Array.isArray(d.c)) socket.to(socket.data.code).emit('soil', d.c); });
+
+  on('sync', d => { if (mine()) socket.to(socket.data.code).emit('sync', { id: socket.id, data: d }); });
+
+  // helper seat: one helper per truck
+  const peer = id => mine() && mine().players.has(id) && io.sockets.sockets.get(id);
+  on('seat_req', d => {
+    const s = peer(d.id);
+    if (!s || s === socket) return;
+    if (s.data.helper && peer(s.data.helper)?.data.driver === s.id) return socket.emit('seat_res', { ok: false, full: true });
+    s.emit('seat_req', { from: socket.id, name: mine().players.get(socket.id) });
+  });
+  on('seat_res', d => {
+    const s = peer(d.to);
+    if (!s) return;
+    const ok = !!d.ok && !(socket.data.helper && peer(socket.data.helper)?.data.driver === socket.id);
+    if (ok) { socket.data.helper = s.id; s.data.driver = socket.id; }
+    s.emit('seat_res', { ok, id: socket.id });
+  });
+  on('seat_leave', () => { socket.data.driver = null; });
 
   on('leave', leave);
   socket.on('disconnect', leave);
