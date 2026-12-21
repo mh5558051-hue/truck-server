@@ -88,9 +88,9 @@ function draw(){box.classList.toggle('mxin',!!room);listBox.textContent='';side.
 find.oninput=()=>draw();
 function rooms(l){all=l;draw()}
 function joined(res){
- if(!res.ok)return say(res.error);
+ if(!res||!res.ok){form.hidden=true;return say((res&&res.error)||'সার্ভার সাড়া দিচ্ছে না')}
  try{localStorage.setItem('mpHist',JSON.stringify([res.room.code,...history_()].slice(0,20)))}catch(e){}
- show(res.room);const i=res.room.players.findIndex(p=>p.id===sock.id);window.__MP.place(res.room.players[i].slot??i);box.hidden=true}
+ show(res.room);try{const i=res.room.players.findIndex(p=>p.id===sock.id);window.__MP.place(res.room.players[i].slot??i)}catch(e){console.error(e)}box.hidden=false;say('✔ রুম তৈরি/যুক্ত: #'+res.room.code)}
 function ready(){if(!sock||!sock.connected){say('সার্ভারে সংযোগ হয়নি');return false}if(!name.value.trim()){say('আগে নাম লিখুন');name.focus();return false}window.__MP.audio();return true}
 function join(c,password){if(!ready())return;
  sock.emit('join',{code:c,playerName:name.value,flag:flag.value,password},res=>{if(res.error!=='Wrong Password')return joined(res);
@@ -118,7 +118,7 @@ function connect(){
  };
  document.head.appendChild(s);
 }
-bCreate.onclick=()=>{if(!ready()){form.hidden=true;return}if(priv.value&&pass.value.length!==4){pass.value='';return pass.focus()}form.hidden=true;sock.emit('create',{playerName:name.value,roomName:rname.value,password:priv.value?pass.value:'',flag:flag.value,max:+max.value,map:'quarry'},joined)};
+bCreate.onclick=()=>{if(!sock||!sock.connected){say('সার্ভারে সংযোগ হয়নি, একটু অপেক্ষা করো');return}if(!name.value.trim()){form.hidden=true;say('আগে ড্রাইভারের নাম লিখুন');name.focus();return}if(priv.value&&pass.value.length!==4){pass.value='';return pass.focus()}window.__MP&&window.__MP.audio&&window.__MP.audio();bCreate.disabled=true;say('রুম তৈরি হচ্ছে…');let done=0;const t=setTimeout(()=>{if(!done){bCreate.disabled=false;say('সার্ভার সাড়া দিচ্ছে না, আবার চেষ্টা করো')}},15000);sock.emit('create',{playerName:name.value,roomName:rname.value,password:priv.value?pass.value:'',flag:flag.value,max:+max.value,map:'quarry'},res=>{done=1;clearTimeout(t);bCreate.disabled=false;joined(res)})};
 setInterval(()=>{if(!sock||!sock.connected)return;const t=Date.now();sock.emit('stats',{},n=>{ping=Date.now()-t;online.textContent='👥 Online: '+n;inf.textContent='👥 Players: '+(room?room.players.length+'/'+room.max:0)+'  📶 '+ping+' ms'})},3000);
 setInterval(()=>{const M=window.__MP;if(sock&&room&&M&&others.size){const d=M.mirror.take();if(d)sock.emit('sync',d)}},200);
 setInterval(()=>{const M=window.__MP;if(sock&&room&&M){const c=M.soil.take();if(c)sock.emit('soil',{c})}if(sock&&room&&M){const s=M.state();sock.volatile.emit('state',s)}},100);
