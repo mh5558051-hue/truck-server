@@ -33,6 +33,7 @@ css.textContent=`.mx{visibility:visible!important;position:fixed;z-index:2147483
 #mp .mxpane{overflow:auto!important;height:auto!important;position:static!important}
 #mp .mxrow,#mp .mxkv,#mp .mxacts{position:static!important;height:auto!important}
 #mp .mxtb{flex:1 1 0!important;min-width:0}
+#mp[hidden]{display:none!important}
 `;
 document.head.appendChild(css);
 const el=(t,p,txt,cls)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;p.appendChild(e);return e};
