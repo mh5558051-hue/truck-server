@@ -1,5 +1,5 @@
 (()=>{
-const URL_='https://truck-server-qu1o.onrender.com';
+const URL_='https://truck-server-quio.onrender.com';
 const css=document.createElement('style');
 css.textContent='#mp,#mpb{visibility:visible!important;position:fixed;z-index:2147483000;font:14px sans-serif}#mpb{left:50%;top:calc(env(safe-area-inset-top,0px) + 4px);transform:translateX(-50%);padding:6px 12px;border:0;border-radius:16px;background:#f28c1e;color:#000}#mp{left:8%;right:8%;top:44px;max-height:75%;overflow:auto;padding:12px;border-radius:12px;background:#12151c;color:#fff}#mp input,#mp button{font-size:14px;margin:3px;padding:7px;border-radius:8px;border:0}';
 document.head.appendChild(css);
