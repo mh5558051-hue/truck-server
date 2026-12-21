@@ -97,10 +97,18 @@ function join(c,password){if(!ready())return;
   say(password?'ভুল পাসওয়ার্ড':'পাসওয়ার্ড দিন');side.textContent='';el('h3',side,'🔒 Password');const i=field(side,'৪ সংখ্যা',4);i.type='password';B(side,'➜ Connect',()=>join(c,i.value),'mxgr');i.focus()})}
 function connect(){
  if(sock){sock.emit('list',{},rooms);return}
- if(loading)return;loading=true;say('সার্ভারে যুক্ত হচ্ছে… প্রথমবার ১ মিনিট লাগতে পারে');
- const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/socket.io-client@4.7.5/dist/socket.io.min.js';
- s.onerror=()=>{loading=false;s.remove();say('ইন্টারনেট সমস্যা, আবার খোলো')};
- s.onload=()=>{sock=io(URL_);
+ if(loading)return;loading=true;let sec=0;
+ const tick=setInterval(()=>{sec++;if(!sock||!sock.connected)say('সার্ভারে যুক্ত হচ্ছে… '+sec+'s (প্রথমবার ১ মিনিট লাগতে পারে)');else clearInterval(tick)},1000);
+ const srcs=[['https://cdn.jsdelivr.net/npm/socket.io-client@4.7.5/dist/socket.io.min.js',9000],['https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js',9000],['https://unpkg.com/socket.io-client@4.7.5/dist/socket.io.min.js',9000],[URL_+'/socket.io/socket.io.js',90000]];
+ const load=n=>{
+  if(window.io)return boot();
+  if(n>=srcs.length){loading=false;clearInterval(tick);return say('লাইব্রেরি লোড হয়নি, ইন্টারনেট দেখে আবার চাপো')}
+  const s=document.createElement('script');let ok=0;s.src=srcs[n][0];
+  const t=setTimeout(()=>{if(!ok){s.remove();load(n+1)}},srcs[n][1]);
+  s.onerror=()=>{if(ok)return;clearTimeout(t);s.remove();load(n+1)};
+  s.onload=()=>{ok=1;clearTimeout(t);boot()};
+  document.head.appendChild(s)};
+ const boot=()=>{sock=io(URL_,{transports:['websocket','polling'],reconnection:true,reconnectionDelay:1000,reconnectionDelayMax:4000,timeout:20000});
   sock.on('connect',()=>{say('যুক্ত হয়েছে');sock.emit('list',{},rooms)});
   sock.on('connect_error',()=>say('সার্ভার পাওয়া যাচ্ছে না, অপেক্ষা করো…'));
   sock.on('disconnect',()=>{clear();say('সংযোগ কেটে গেছে')});
@@ -116,7 +124,7 @@ function connect(){
    const o=others.get(id);if(o){o.d=data;if(data.bed)M.bed(o,data.bed);return}
    try{const n=M.add(data);if(n)others.set(id,n)}catch(e){console.error(e);say('সমস্যা: '+e.message)}});
  };
- document.head.appendChild(s);
+ load(0)
 }
 bCreate.onclick=()=>{if(!sock||!sock.connected){say('সার্ভারে সংযোগ হয়নি, একটু অপেক্ষা করো');return}if(!name.value.trim()){form.hidden=true;say('আগে ড্রাইভারের নাম লিখুন');name.focus();return}if(priv.value&&pass.value.length!==4){pass.value='';return pass.focus()}window.__MP&&window.__MP.audio&&window.__MP.audio();bCreate.disabled=true;say('রুম তৈরি হচ্ছে…');let done=0;const t=setTimeout(()=>{if(!done){bCreate.disabled=false;say('সার্ভার সাড়া দিচ্ছে না, আবার চেষ্টা করো')}},15000);sock.emit('create',{playerName:name.value,roomName:rname.value,password:priv.value?pass.value:'',flag:flag.value,max:+max.value,map:'quarry'},res=>{done=1;clearTimeout(t);bCreate.disabled=false;joined(res)})};
 setInterval(()=>{if(!sock||!sock.connected)return;const t=Date.now();sock.emit('stats',{},n=>{ping=Date.now()-t;online.textContent='👥 Online: '+n;inf.textContent='👥 Players: '+(room?room.players.length+'/'+room.max:0)+'  📶 '+ping+' ms'})},3000);
