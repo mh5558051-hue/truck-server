@@ -58,7 +58,7 @@ const hud=el('div',document.body,'','mx');hud.id='hud';hud.hidden=true;const log
 const send=()=>{const t=chat.value.trim();if(t&&sock){sock.emit('chat',{message:t});chat.value=''}};B(line,'➤',send,'mxbl');chat.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
 const inf=el('div',document.body,'','mx');inf.id='inf';inf.hidden=true;
 const ask=el('div',document.body,'','mx');ask.style.cssText='left:30%;top:40%;background:#121a26;border-radius:8px;padding:10px';ask.hidden=true;
-let sock=null,room=null,loading=false,all=[],sel=null,ping=0;const others=new Map(),tags=new Map();
+let lastErr='',sock=null,room=null,loading=false,all=[],sel=null,ping=0;const others=new Map(),tags=new Map();
 const say=t=>status.textContent=t;
 const history_=()=>{try{return JSON.parse(localStorage.getItem('mpHist'))||[]}catch(e){return[]}};
 function setTab(t){tab=t;tAll.className=t==='all'?'mxbl':'';tHis.className=t==='his'?'mxbl':'';draw()}
@@ -98,7 +98,7 @@ function join(c,password){if(!ready())return;
 function connect(){
  if(sock){sock.emit('list',{},rooms);return}
  if(loading)return;loading=true;let sec=0;
- const tick=setInterval(()=>{sec++;if(!sock||!sock.connected)say('সার্ভারে যুক্ত হচ্ছে… '+sec+'s (প্রথমবার ১ মিনিট লাগতে পারে)');else clearInterval(tick)},1000);
+ const tick=setInterval(()=>{sec++;if(!sock||!sock.connected)say('সার্ভারে যুক্ত হচ্ছে… '+sec+'s (প্রথমবার ১ মিনিট লাগতে পারে)'+(lastErr?' ['+lastErr+']':''));else clearInterval(tick)},1000);
  const srcs=[['https://cdn.jsdelivr.net/npm/socket.io-client@4.7.5/dist/socket.io.min.js',9000],['https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js',9000],['https://unpkg.com/socket.io-client@4.7.5/dist/socket.io.min.js',9000],[URL_+'/socket.io/socket.io.js',90000]];
  const load=n=>{
   if(window.io)return boot();
@@ -108,9 +108,9 @@ function connect(){
   s.onerror=()=>{if(ok)return;clearTimeout(t);s.remove();load(n+1)};
   s.onload=()=>{ok=1;clearTimeout(t);boot()};
   document.head.appendChild(s)};
- const boot=()=>{sock=io(URL_,{transports:['websocket','polling'],reconnection:true,reconnectionDelay:1000,reconnectionDelayMax:4000,timeout:20000});
-  sock.on('connect',()=>{say('যুক্ত হয়েছে');sock.emit('list',{},rooms)});
-  sock.on('connect_error',()=>say('সার্ভার পাওয়া যাচ্ছে না, অপেক্ষা করো…'));
+ const boot=()=>{sock=io(URL_,{transports:['polling','websocket'],reconnection:true,reconnectionDelay:1000,reconnectionDelayMax:4000,timeout:20000});
+  sock.on('connect',()=>{lastErr='';say('যুক্ত হয়েছে');sock.emit('list',{},rooms)});
+  sock.on('connect_error',e=>{lastErr=e.message;say('সার্ভার পাওয়া যাচ্ছে না, অপেক্ষা করো… ['+lastErr+']')});
   sock.on('disconnect',()=>{clear();say('সংযোগ কেটে গেছে')});
   sock.on('rooms',rooms);sock.on('room',show);sock.on('chat',m=>{const d=el('div',log);el('b',d,new Date().toTimeString().slice(0,5)+' '+m.name+': ');d.append(m.message);log.scrollTop=1e9;while(log.children.length>40)log.firstChild.remove()});sock.on('left',drop);
   sock.on('sync',({id,data})=>{const o=others.get(id);if(o)window.__MP.mirror.put(o,data);else setTimeout(()=>window.__MP.mirror.reset(),1000)});
@@ -130,6 +130,7 @@ bCreate.onclick=()=>{if(!sock||!sock.connected){say('সার্ভারে �
 setInterval(()=>{if(!sock||!sock.connected)return;const t=Date.now();sock.emit('stats',{},n=>{ping=Date.now()-t;online.textContent='👥 Online: '+n;inf.textContent='👥 Players: '+(room?room.players.length+'/'+room.max:0)+'  📶 '+ping+' ms'})},3000);
 setInterval(()=>{const M=window.__MP;if(sock&&room&&M&&others.size){const d=M.mirror.take();if(d)sock.emit('sync',d)}},200);
 setInterval(()=>{const M=window.__MP;if(sock&&room&&M){const c=M.soil.take();if(c)sock.emit('soil',{c})}if(sock&&room&&M){const s=M.state();sock.volatile.emit('state',s)}},100);
+connect();
 (function anim(){requestAnimationFrame(anim);others.forEach((o,id)=>{window.__MP.apply(o);let t=tags.get(id);if(!t){t=el('div',document.body,'','mx mxtag');tags.set(id,t)}
  const p=room&&room.players.find(p=>p.id===id);if(p)t.textContent=(p.flag||'')+' '+p.name;window.__MP.screen(o,t);if(!box.hidden)t.style.display='none'})})();
 })();
