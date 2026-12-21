@@ -15,7 +15,17 @@ css.textContent=`.mx{visibility:visible!important;position:fixed;z-index:2147483
 .kv{display:flex;justify-content:space-between;border-bottom:1px solid #2b3647;padding:5px 2px}
 .tag{transform:translate(-50%,-100%);background:rgba(15,20,28,.8);padding:3px 9px;border-radius:5px;white-space:nowrap;pointer-events:none;z-index:2147482000}
 #hud{left:8px;top:44px;width:min(300px,40vw)}#log{max-height:92px;overflow:auto;background:rgba(15,20,28,.7);border-radius:7px;padding:5px}#log b{color:#ffc21a}
-#inf{right:8px;top:64px;background:rgba(15,20,28,.75);border-radius:7px;padding:6px 12px}`;
+#inf{right:8px;top:64px;background:rgba(15,20,28,.75);border-radius:7px;padding:6px 12px}
+.mx,.mx *{box-sizing:border-box}
+.mx button{position:static!important;width:auto!important;height:auto!important;min-height:38px;margin:0!important;flex:none;white-space:nowrap}
+.mx input,.mx select{width:100%!important;min-width:0;min-height:38px;margin:0!important}
+#mp{overflow:auto}.bar{flex-wrap:wrap;flex:none}.bar input,.bar select{flex:1;width:110px!important}#mp .mid{min-height:170px}
+#mp.in .tb{display:none}#mp.in .side{width:100%}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.foot{position:sticky;bottom:-6px;margin-top:auto;padding:6px 0;background:#0c1119}
+.mx button.red{background:linear-gradient(#d8453a,#8c1d16)}
+#cr{position:absolute;inset:0;z-index:5;display:flex;overflow:auto;padding:8px;background:rgba(0,0,0,.8)}
+#cr .pane{margin:auto;width:min(460px,100%);display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:visible}#cr h3,#cr .acts{grid-column:1/-1;margin:0}
+@media(max-height:460px){#mp{padding:4px 8px;gap:4px}.bar h2 small{display:none}.mx button,.mx input,.mx select{min-height:32px;padding:5px 9px}}`;
 document.head.appendChild(css);
 const el=(t,p,txt,cls)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;p.appendChild(e);return e};
 const B=(p,t,f,c)=>{const b=el('button',p,t,c);b.onclick=f;return b};
@@ -23,14 +33,16 @@ const field=(p,ph,len)=>{const i=el('input',p);i.placeholder=ph;i.maxLength=len;
 const btn=B(document.body,'🌐 Multiplayer',()=>{box.hidden=false;connect()},'bl');const bw=el('div',document.body,'','mx');bw.id='mpb';bw.append(btn);
 const box=el('div',document.body,'','mx');box.id='mp';box.hidden=true;
 const top=el('div',box,'','bar'),title=el('h2',top,'🌍 MULTIPLAYER');el('small',title,'Play Together • Drive Together');
-const find=field(top,'🔍 Search name / code',30);B(top,'⟳',()=>refresh());B(top,'＋ Create Room',()=>{form.hidden=!form.hidden},'bl');
+const find=field(top,'🔍 Search name / code',30);B(top,'⟳',()=>refresh());B(top,'＋ Create Room',()=>{if(room)return say('আগে রুম থেকে বের হও');form.hidden=false},'bl');
 const prof=el('div',box,'','bar'),name=field(prof,'👤 ড্রাইভারের নাম',20),flag=el('select',prof);
 ['🇧🇩 Bangladesh','🇮🇳 India','🇸🇦 Saudi','🇦🇪 UAE','🇲🇾 Malaysia','🇩🇪 Germany','🇬🇧 UK'].forEach(t=>el('option',flag,t).value=t.split(' ')[0]);
 let tab='all';const tAll=B(prof,'☰ Public Servers',()=>setTab('all'),'bl'),tHis=B(prof,'🕘 History',()=>setTab('his'));
 const status=el('span',prof);
-const form=el('div',box,'','bar');form.hidden=true;const rname=field(form,'রুমের নাম',30),pass=field(form,'পাসওয়ার্ড (৪ সংখ্যা, ঐচ্ছিক)',4),max=el('select',form);
+const form=el('div',box);form.id='cr';form.hidden=true;const card=el('div',form,'','pane');el('h3',card,'＋ Create Room');
+const rname=field(card,'রুমের নাম',30),max=el('select',card),priv=el('select',card),pass=field(card,'৪ সংখ্যার পাসওয়ার্ড',4);pass.hidden=true;pass.inputMode='numeric';
+el('option',priv,'🌐 Public').value='';el('option',priv,'🔒 Private').value='1';priv.onchange=()=>pass.hidden=!priv.value;
 [8,6,4,2].forEach(n=>el('option',max,n+' Players').value=n);
-const bCreate=B(form,'Create',null,'gr');
+const acts=el('div',card,'','acts');B(acts,'✕ Cancel',()=>form.hidden=true);const bCreate=B(acts,'✔ Create Room',null,'gr');
 const mid=el('div',box,'','mid'),listBox=el('div',mid,'','pane tb'),side=el('div',mid,'','pane side');
 const bot=el('div',box,'','bar');B(bot,'❮ Back',()=>box.hidden=true);B(bot,'⚡ Quick Join',()=>{const r=all.find(r=>!r.private&&!r.locked&&r.count<r.max);r?join(r.code,''):say('খালি পাবলিক রুম নেই')});
 const chatB=B(bot,'💬 Chat',()=>{if(!room)return say('আগে রুমে ঢুকুন');box.hidden=true;chat.focus()});const online=el('span',bot);
@@ -47,7 +59,7 @@ function drop(id){const t=tags.get(id);if(t){t.remove();tags.delete(id)}const o=
 function clear(){[...others.keys()].forEach(drop);room=null;hud.hidden=inf.hidden=true;log.textContent='';const M=window.__MP;if(M){M.ride=null;M.soil.stop()}draw()}
 function show(r){room=r;window.__MP.mirror.reset();if(!window.__rec)window.__MP.soil.start();hud.hidden=inf.hidden=false;say(r.name+' • #'+r.code);draw()}
 const kv=(k,v)=>{const d=el('div',side,'','kv');el('span',d,k);el('span',d,v)};
-function draw(){listBox.textContent='';side.textContent='';
+function draw(){box.classList.toggle('in',!!room);listBox.textContent='';side.textContent='';
  const q=find.value.trim().toLowerCase(),his=history_();
  const l=all.filter(r=>(tab==='all'||his.includes(r.code))&&(!q||r.name.toLowerCase().includes(q)||r.code.includes(q)));
  const h=el('div',listBox,'','row');['☰ Server Name','📶 Ping','👥 Players','👤 Host',''].forEach(t=>el('span',h,t));
@@ -59,9 +71,10 @@ function draw(){listBox.textContent='';side.textContent='';
  if(room){el('h3',side,room.name);kv('Code',room.code);kv('👥 Players',room.players.length+' / '+room.max);
   room.players.forEach(p=>{const d=el('div',side,'','kv');el('span',d,(p.flag||'')+' '+p.name+(p.id===room.host?' 👑':''));
    if(p.id===sock.id)return;B(d,'Seat',()=>{sock.emit('seat_req',{id:p.id});say('অনুরোধ পাঠানো হয়েছে')});if(room.host===sock.id)B(d,'Kick',()=>sock.emit('kick',{id:p.id}))});
-  if(room.host===sock.id){B(side,room.locked?'Unlock Room':'Lock Room',()=>sock.emit('lock',{locked:!room.locked}));B(side,'➜ Start',()=>sock.emit('start'),'gr')}
-  B(side,'Get Out (Helper)',()=>{window.__MP.ride=null;sock.emit('seat_leave')});
-  B(side,'Leave Room',()=>{sock.emit('leave');clear();sock.emit('list',{},rooms)});return}
+  const f=el('div',side,'','acts foot');
+  if(room.host===sock.id){B(f,room.locked?'🔓 Unlock':'🔒 Lock',()=>sock.emit('lock',{locked:!room.locked}));B(f,'➜ Start Game',()=>sock.emit('start'),'gr')}
+  B(f,'Get Out (Helper)',()=>{window.__MP.ride=null;sock.emit('seat_leave')});
+  B(f,'Leave Room',()=>{sock.emit('leave');clear();sock.emit('list',{},rooms)},'red');return}
  const r=all.find(r=>r.code===sel);if(!r)return el('div',side,'বাম পাশ থেকে রুম বাছুন');
  el('h3',side,(r.flag||'')+' '+r.name);kv('👥 Players',r.count+' / '+r.max);kv('🌐 Ping',ping+' ms');kv('👤 Host',r.host||'');kv('🔒 Password',r.private?'Yes':'No');B(side,'➜ Connect',()=>join(r.code,''),'gr')}
 find.oninput=()=>draw();
@@ -97,7 +110,7 @@ function connect(){
  };
  document.head.appendChild(s);
 }
-bCreate.onclick=()=>{if(!ready())return;form.hidden=true;sock.emit('create',{playerName:name.value,roomName:rname.value,password:pass.value,flag:flag.value,max:+max.value,map:'quarry'},joined)};
+bCreate.onclick=()=>{if(!ready()){form.hidden=true;return}if(priv.value&&pass.value.length!==4){pass.value='';return pass.focus()}form.hidden=true;sock.emit('create',{playerName:name.value,roomName:rname.value,password:priv.value?pass.value:'',flag:flag.value,max:+max.value,map:'quarry'},joined)};
 setInterval(()=>{if(!sock||!sock.connected)return;const t=Date.now();sock.emit('stats',{},n=>{ping=Date.now()-t;online.textContent='👥 Online: '+n;inf.textContent='👥 Players: '+(room?room.players.length+'/'+room.max:0)+'  📶 '+ping+' ms'})},3000);
 setInterval(()=>{const M=window.__MP;if(sock&&room&&M&&others.size){const d=M.mirror.take();if(d)sock.emit('sync',d)}},200);
 setInterval(()=>{const M=window.__MP;if(sock&&room&&M){const c=M.soil.take();if(c)sock.emit('soil',{c})}if(sock&&room&&M){const s=M.state();sock.volatile.emit('state',s)}},100);
