@@ -9,15 +9,17 @@ const text = (v, n) => String(v || '').slice(0, n);
 const list = () => [...rooms.values()].map(r => ({ code: r.code, name: r.name, map: r.map,
   count: r.players.size, max: r.max, locked: r.locked, private: !!r.password, started: r.started, flag: r.flag, host: r.players.get(r.host) }));
 const info = r => ({ code: r.code, name: r.name, map: r.map, max: r.max, host: r.host,
-  locked: r.locked, started: r.started, players: [...r.players].map(([id, name]) => ({ id, name })) });
+  locked: r.locked, started: r.started, players: [...r.players].map(([id, name]) => ({ id, name, slot: io.sockets.sockets.get(id)?.data.slot, flag: io.sockets.sockets.get(id)?.data.flag })) });
 const update = r => { io.to(r.code).emit('room', info(r)); io.emit('rooms', list()); };
 
 io.on('connection', socket => {
   const mine = () => rooms.get(socket.data.code);
-  const on = (ev, fn) => socket.on(ev, (d, cb) => fn(d || {}, typeof cb === 'function' ? cb : () => {}));
+  const on = (ev, fn) => socket.on(ev, (d, cb) => (d && d.flag && (socket.data.flag = text(d.flag, 4)), fn)(d || {}, typeof cb === 'function' ? cb : () => {}));
 
   function enter(r, name) {
     socket.data.code = r.code;
+    const used = [...r.players.keys()].map(id => io.sockets.sockets.get(id)?.data.slot);
+    socket.data.slot = [0, 1, 2, 3, 4, 5, 6, 7].find(n => !used.includes(n));
     r.players.set(socket.id, text(name, 20) || 'Driver');
     socket.join(r.code);
     update(r);
@@ -35,6 +37,7 @@ io.on('connection', socket => {
   }
 
   on('list', (d, cb) => cb(list()));
+  on('stats', (d, cb) => cb(io.engine.clientsCount));
 
   on('create', (d, cb) => {
     leave();
