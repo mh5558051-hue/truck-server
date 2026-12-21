@@ -62,7 +62,7 @@ io.on('connection', socket => {
       do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
       while (rooms.has(code));
     }
-    const max = Math.min(8, Math.max(1, parseInt(d.max, 10) || 8));
+    const max = Math.min(32, Math.max(1, parseInt(d.max, 10) || 8));
     const r = { code, name: text(d.roomName, 30) || 'Room ' + code, map: text(d.map, 30) || 'quarry',
       mapName: pick(d.mapName, MAPS, 'Dhaka'), gameplay: pick(d.gameplay, MODES, 'Convoy'),
       time: text(d.time, 30) || '4:00 p.m. - Day', weather: pick(d.weather, WEATHER, 'Sunny'),
@@ -91,7 +91,10 @@ io.on('connection', socket => {
 
   on('chat', d => {
     const r = mine();
-    if (r) io.to(r.code).emit('chat', { name: r.players.get(socket.id), message: text(d.message, 200) });
+    if (!r) return;
+    const m = { id: socket.id, name: r.players.get(socket.id), message: text(d.message, 200), at: Date.now() };
+    (r.log = r.log || []).push(m); if (r.log.length > 50) r.log.shift();
+    io.to(r.code).emit('chat', m);
   });
 
   on('ready', d => { const r = mine(); if (r) { socket.data.ready = !!d.ready; update(r); } });
@@ -139,6 +142,8 @@ io.on('connection', socket => {
   });
   on('seat_leave', () => { socket.data.driver = null; });
 
+  on('history', (d, cb) => cb(mine()?.log || []));
+  on('social', d => { const r = mine(); if (r && d.to !== socket.id && r.players.has(d.to)) sk(d.to)?.emit('social', { from: socket.id, name: r.players.get(socket.id), t: text(d.t, 8), m: text(d.m, 200) }); });
   on('leave', leave);
   socket.on('disconnect', leave);
 });
