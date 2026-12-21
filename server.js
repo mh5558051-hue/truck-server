@@ -6,20 +6,35 @@ const io = new Server(web, { cors: { origin: '*' }, maxHttpBufferSize: 8e6 });
 const rooms = new Map();
 
 const text = (v, n) => String(v || '').slice(0, n);
-const list = () => [...rooms.values()].map(r => ({ code: r.code, name: r.name, map: r.map,
-  count: r.players.size, max: r.max, locked: r.locked, private: !!r.password, started: r.started, flag: r.flag, host: r.players.get(r.host) }));
-const info = r => ({ code: r.code, name: r.name, map: r.map, max: r.max, host: r.host,
-  locked: r.locked, started: r.started, players: [...r.players].map(([id, name]) => ({ id, name, slot: io.sockets.sockets.get(id)?.data.slot, flag: io.sockets.sockets.get(id)?.data.flag })) });
+const pick = (v, ok, def) => (ok.includes(v) ? v : def);
+const MAPS = ['Dhaka', 'Khulna', 'Chattogram', 'Sylhet'];
+const MODES = ['Take Job', 'Cargo', 'Free Roam', 'Convoy', 'Open World'];
+const WEATHER = ['Sunny', 'Rainy', 'Foggy'];
+const sk = id => io.sockets.sockets.get(id);
+
+const list = () => [...rooms.values()].map(r => ({ code: r.code, name: r.name, map: r.map, mapName: r.mapName,
+  gameplay: r.gameplay, time: r.time, weather: r.weather,
+  count: r.players.size, max: r.max, locked: r.locked, private: !!r.password, started: r.started, flag: r.flag,
+  host: r.players.get(r.host) }));
+const info = r => ({ code: r.code, name: r.name, map: r.map, mapName: r.mapName, gameplay: r.gameplay, time: r.time,
+  weather: r.weather, trailer: r.trailer, cargo: r.cargo, max: r.max, host: r.host,
+  locked: r.locked, started: r.started,
+  players: [...r.players].map(([id, name]) => ({ id, name, slot: sk(id)?.data.slot, flag: sk(id)?.data.flag,
+    vehicle: sk(id)?.data.vehicle || 'truck', ready: id === r.host ? true : !!sk(id)?.data.ready })) });
 const update = r => { io.to(r.code).emit('room', info(r)); io.emit('rooms', list()); };
 
 io.on('connection', socket => {
   const mine = () => rooms.get(socket.data.code);
   const on = (ev, fn) => socket.on(ev, (d, cb) => (d && d.flag && (socket.data.flag = text(d.flag, 4)), fn)(d || {}, typeof cb === 'function' ? cb : () => {}));
 
-  function enter(r, name) {
+  function enter(r, name, vehicle) {
     socket.data.code = r.code;
-    const used = [...r.players.keys()].map(id => io.sockets.sockets.get(id)?.data.slot);
-    socket.data.slot = [0, 1, 2, 3, 4, 5, 6, 7].find(n => !used.includes(n));
+    socket.data.vehicle = vehicle === 'excavator' ? 'excavator' : 'truck';
+    socket.data.ready = false;
+    const used = [...r.players.keys()].map(id => sk(id)?.data.slot);
+    let n = 0;
+    while (used.includes(n)) n++;
+    socket.data.slot = n;
     r.players.set(socket.id, text(name, 20) || 'Driver');
     socket.join(r.code);
     update(r);
@@ -30,6 +45,7 @@ io.on('connection', socket => {
     r.players.delete(socket.id);
     socket.leave(r.code);
     socket.data.code = null;
+    socket.data.ready = false;
     socket.to(r.code).emit('left', socket.id);
     if (!r.players.size) { rooms.delete(r.code); io.emit('rooms', list()); return; }
     if (r.host === socket.id) r.host = r.players.keys().next().value;
@@ -41,25 +57,32 @@ io.on('connection', socket => {
 
   on('create', (d, cb) => {
     leave();
-    let code;
-    do code = String(Math.floor(100000 + Math.random() * 900000)); while (rooms.has(code));
-    const r = { code, name: text(d.roomName, 30) || 'Room ' + code, map: text(d.map, 30),
-      max: [2, 4, 6, 8].includes(d.max) ? d.max : 8, password: text(d.password, 4), flag: text(d.flag, 4),
+    let code = text(d.code, 6).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 4 || rooms.has(code)) {
+      do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+      while (rooms.has(code));
+    }
+    const max = Math.min(8, Math.max(1, parseInt(d.max, 10) || 8));
+    const r = { code, name: text(d.roomName, 30) || 'Room ' + code, map: text(d.map, 30) || 'quarry',
+      mapName: pick(d.mapName, MAPS, 'Dhaka'), gameplay: pick(d.gameplay, MODES, 'Convoy'),
+      time: text(d.time, 30) || '4:00 p.m. - Day', weather: pick(d.weather, WEATHER, 'Sunny'),
+      trailer: !!d.trailer, cargo: !!d.cargo,
+      max, password: text(d.password, 12), flag: text(d.flag, 4),
       host: socket.id, locked: false, started: false, players: new Map() };
     rooms.set(code, r);
-    enter(r, d.playerName);
+    enter(r, d.playerName, d.vehicle);
     cb({ ok: true, room: info(r) });
   });
 
   on('join', (d, cb) => {
-    const r = rooms.get(String(d.code));
+    const r = rooms.get(text(d.code, 6).toUpperCase());
     if (!r) return cb({ ok: false, error: 'Wrong Code' });
     if (r === mine()) return cb({ ok: true, room: info(r) });
     if (r.locked) return cb({ ok: false, error: 'Room Locked' });
     if (r.players.size >= r.max) return cb({ ok: false, error: 'Room Full' });
     if (r.password && r.password !== String(d.password)) return cb({ ok: false, error: 'Wrong Password' });
     leave();
-    enter(r, d.playerName);
+    enter(r, d.playerName, d.vehicle);
     cb({ ok: true, room: info(r) });
   });
 
@@ -71,22 +94,36 @@ io.on('connection', socket => {
     if (r) io.to(r.code).emit('chat', { name: r.players.get(socket.id), message: text(d.message, 200) });
   });
 
-  const hostOnly = fn => d => { const r = mine(); if (r && r.host === socket.id) fn(r, d); };
-  on('start', hostOnly(r => { r.started = true; io.to(r.code).emit('start'); update(r); }));
+  on('ready', d => { const r = mine(); if (r) { socket.data.ready = !!d.ready; update(r); } });
+
+  const hostOnly = fn => (d, cb) => { const r = mine(); if (r && r.host === socket.id) fn(r, d, cb); else cb({ ok: false, error: 'Only Host' }); };
+  on('start', hostOnly((r, d, cb) => {
+    const waiting = [...r.players.keys()].filter(id => id !== r.host && !sk(id)?.data.ready).length;
+    if (waiting) return cb({ ok: false, error: 'Waiting for ' + waiting + ' player(s) to get ready' });
+    r.started = true; io.to(r.code).emit('start'); update(r); cb({ ok: true });
+  }));
+  on('rename', hostOnly((r, d) => { r.name = text(d.name, 30) || r.name; update(r); }));
   on('lock', hostOnly((r, d) => { r.locked = !!d.locked; update(r); }));
   on('kick', hostOnly((r, d) => {
-    const s = io.sockets.sockets.get(d.id);
+    const s = sk(d.id);
     if (!s || s.id === socket.id || !r.players.has(s.id)) return;
-    r.players.delete(s.id); s.leave(r.code); s.data.code = null;
+    r.players.delete(s.id); s.leave(r.code); s.data.code = null; s.data.ready = false;
     s.emit('kicked'); io.to(r.code).emit('left', s.id); update(r);
   }));
+
+  // excavator -> truck owner: soil that fell into the truck bed
+  on('load', d => {
+    const r = mine();
+    if (!r || !r.players.has(d.to) || !Array.isArray(d.c)) return;
+    sk(d.to)?.emit('load', { c: d.c.slice(0, 400) });
+  });
 
   on('soil', d => { if (mine() && Array.isArray(d.c)) socket.to(socket.data.code).emit('soil', d.c); });
 
   on('sync', d => { if (mine()) socket.to(socket.data.code).emit('sync', { id: socket.id, data: d }); });
 
   // helper seat: one helper per truck
-  const peer = id => mine() && mine().players.has(id) && io.sockets.sockets.get(id);
+  const peer = id => mine() && mine().players.has(id) && sk(id);
   on('seat_req', d => {
     const s = peer(d.id);
     if (!s || s === socket) return;
