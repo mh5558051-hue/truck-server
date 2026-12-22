@@ -7,7 +7,7 @@ const rooms = new Map();
 
 const text = (v, n) => String(v || '').slice(0, n);
 const pick = (v, ok, def) => (ok.includes(v) ? v : def);
-const MAPS = ['Dhaka', 'Khulna', 'Chattogram', 'Sylhet'];
+const MAPS = ['Quarry'];
 const MODES = ['Take Job', 'Cargo', 'Free Roam', 'Convoy', 'Open World'];
 const WEATHER = ['Sunny', 'Rainy', 'Foggy'];
 const sk = id => io.sockets.sockets.get(id);
@@ -64,7 +64,7 @@ io.on('connection', socket => {
     }
     const max = Math.min(32, Math.max(1, parseInt(d.max, 10) || 8));
     const r = { code, name: text(d.roomName, 30) || 'Room ' + code, map: text(d.map, 30) || 'quarry',
-      mapName: pick(d.mapName, MAPS, 'Dhaka'), gameplay: pick(d.gameplay, MODES, 'Convoy'),
+      mapName: pick(d.mapName, MAPS, 'Quarry'), gameplay: pick(d.gameplay, MODES, 'Convoy'),
       time: text(d.time, 30) || '4:00 p.m. - Day', weather: pick(d.weather, WEATHER, 'Sunny'),
       trailer: !!d.trailer, cargo: !!d.cargo,
       max, password: text(d.password, 12), flag: text(d.flag, 4),
