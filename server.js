@@ -142,6 +142,19 @@ io.on('connection', socket => {
   });
   on('seat_leave', () => { socket.data.driver = null; });
 
+  // voice: relay to the room (or chosen players), at most 3 speakers at a time
+  on('voice', d => {
+    const r = mine();
+    if (!r || !Buffer.isBuffer(d.a) || d.a.length > 2048) return;
+    const now = Date.now(), talk = r.talk || (r.talk = new Map());
+    for (const [id, t] of talk) if (now - t > 600) talk.delete(id);
+    if (!talk.has(socket.id) && talk.size >= 3) return socket.emit('voice_busy');
+    talk.set(socket.id, now);
+    const to = Array.isArray(d.to) ? new Set(d.to) : null;
+    for (const id of r.players.keys())
+      if (id !== socket.id && (!to || to.has(id))) sk(id)?.volatile.emit('voice', { id: socket.id, a: d.a });
+  });
+
   on('history', (d, cb) => cb(mine()?.log || []));
   on('social', d => { const r = mine(); if (r && d.to !== socket.id && r.players.has(d.to)) sk(d.to)?.emit('social', { from: socket.id, name: r.players.get(socket.id), t: text(d.t, 8), m: text(d.m, 200) }); });
   on('leave', leave);
