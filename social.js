@@ -3,7 +3,7 @@ const h=(t,p,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x
 const btn=(p,x,f,c)=>{const b=h('button',p,x,c);b.onclick=e=>{e.stopPropagation();f(b)};return b};
 h('style',document.head,`#soc{font:600 13px sans-serif;color:#0b1530}#soc [hidden]{display:none!important}#soc>*{position:fixed;z-index:9000}
 #soc button{border:0;border-radius:7px;background:#fff;color:#0b1530;font:inherit;padding:6px 9px;box-shadow:0 1px 3px #0004}#soc .s-blue{background:#0453d8;color:#fff}#soc .s-red{background:#f3b0b4}
-.s-ico{right:8px;width:42px;height:42px;padding:0!important;background:none!important;box-shadow:none!important}.s-ico img{width:100%}.s-ico b{position:absolute;bottom:-4px;left:-6px;background:#8a2be2;color:#fff;border-radius:9px;padding:0 5px}
+.s-ico{left:8px;width:42px;height:42px;padding:0!important;background:none!important;box-shadow:none!important}.s-ico img{width:100%}.s-ico b{position:absolute;bottom:-4px;left:-6px;background:#8a2be2;color:#fff;border-radius:9px;padding:0 5px}
 .s-win{right:56px;top:6px;width:min(440px,62vw);height:calc(100vh - 14px);height:calc(100dvh - 14px);background:#eef3fbee;border-radius:10px;display:flex;flex-direction:column;gap:4px;padding:6px;box-sizing:border-box;transform-origin:top right}
 .s-row{display:flex;gap:4px;align-items:center;flex-shrink:0;overflow-x:auto;white-space:nowrap}.s-scroll{flex:1;overflow:auto;min-height:40px}.s-msg{background:#fff;border-radius:7px;padding:3px 7px;margin:2px 0;width:fit-content;max-width:95%}
 .s-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;max-height:30%;overflow:auto;flex-shrink:0}#soc .s-menu{z-index:9100;display:flex;flex-direction:column;gap:2px;background:#eef3fb;border-radius:8px;padding:3px;max-height:96vh;overflow:auto;width:210px}.s-menu button{display:flex;justify-content:space-between;flex-shrink:0;text-align:left}#soc .s-menu button:disabled{color:#999}.s-menu small{background:#0b1530;color:#fff;border-radius:9px;padding:0 6px}
@@ -71,8 +71,8 @@ function list(){const r=room();if(!r){menu.hidden=true;return}
 const bar=h('div',root,'');bar.style.cssText='left:20%;right:20%;top:6px;background:#9b0014;color:#fff;border-radius:10px;padding:8px;text-align:center';bar.hidden=true;
 const mk=(css)=>{const e=h('div',root);e.style.cssText=css+';bottom:2px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;font-size:11px';return e},bl=mk('left:6px'),br=mk('right:6px'),arrow=mk('transform:translate(-50%,-50%)');
 arrow.style.pointerEvents='auto';arrow.style.fontSize='15px';arrow.onclick=()=>route=null;
-const outB=btn(root,'🪑 নেমে যান',()=>{M().ride=null;emit('seat_leave')},'s-red');outB.style.cssText='left:8px;top:55%';
-const stopB=btn(root,'✕ Watch বন্ধ',stop,'s-red');stopB.style.cssText='left:8px;top:45%';
+const outB=btn(root,'🪑 নেমে যান',()=>{M().ride=null;emit('seat_leave')},'s-red');outB.style.cssText='left:58px;top:55%';
+const stopB=btn(root,'✕ Watch বন্ধ',stop,'s-red');stopB.style.cssText='left:58px;top:45%';
 let hooked=null,join=null;
 function hook(s){hooked=s;const emit0=s.emit.bind(s);
  s.emit=(e,d,cb)=>{if(e==='create'||e==='join'){const f=cb;cb=r=>{if(r?.ok)join={...d,code:r.room.code,roomName:r.room.name,max:r.room.max};f&&f(r)}}if(e==='leave')join=null;return d===undefined?emit0(e):cb===undefined?emit0(e,d):emit0(e,d,cb)};
